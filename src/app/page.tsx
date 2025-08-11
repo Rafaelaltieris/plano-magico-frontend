@@ -3,7 +3,8 @@
 
 // 2. Importando as "peças de Lego" do React e o Axios
 import { useState } from 'react';
-import axios from 'axios';
+// CORREÇÃO 1: Importar o AxiosError junto com o axios para tratar erros especificamente
+import axios, { AxiosError } from 'axios';
 
 // 3. O Componente da Nossa Página
 export default function HomePage() {
@@ -24,9 +25,14 @@ export default function HomePage() {
     setError('');           // Limpa erros antigos
     setPlanoGerado('');     // Limpa o plano antigo
 
+    // CORREÇÃO 2: Usar a variável de ambiente para a URL do backend.
+    // Isto permite que o código funcione tanto localmente quanto online (na Vercel).
+    // O '||' serve como um fallback para o ambiente de desenvolvimento local.
+    const apiUrl = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:3000';
+
     try {
       // 6. A chamada de API com o Axios para o nosso backend!
-      const response = await axios.post('http://localhost:3000/gemini/gerar-plano', {
+      const response = await axios.post(`${apiUrl}/gemini/gerar-plano`, {
         tema,
         cargaHoraria: Number(cargaHoraria), // Garante que é um número
         perfilTurma,
@@ -36,10 +42,14 @@ export default function HomePage() {
       // 7. A resposta chegou! Guardamos na nossa "caixa" de estado
       setPlanoGerado(response.data);
 
-    } catch (err: any) {
+    } catch (err) { // CORREÇÃO 3: Remover o ': any' e tratar o erro de forma específica
       // 8. Se algo deu errado...
-      setError('Ocorreu um erro ao gerar o plano. Tente novamente.');
-      console.error(err); // Mostra o erro detalhado no console do navegador
+      if (err instanceof AxiosError) {
+        setError('Erro de comunicação: Não foi possível conectar ao servidor. Verifique se o backend está online.');
+      } else {
+        setError('Ocorreu um erro inesperado ao processar o pedido.');
+      }
+      console.error("Detalhes do erro:", err); // Mostra o erro detalhado no console do navegador
     } finally {
       // 9. Independentemente de sucesso ou erro, paramos de carregar
       setIsLoading(false);
